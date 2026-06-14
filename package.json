@@ -1,0 +1,20 @@
+{
+  "name": "hub-striming",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo de la plateforme de streaming HUB_striming",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:migrate": "npm run db:migrate --workspace=packages/db",
+    "db:seed": "npm run db:seed --workspace=packages/db"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

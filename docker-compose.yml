@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: hub_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: hub_striming
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: hub_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.8.2
+    container_name: hub_mediamtx
+    ports:
+      - "1935:1935" # RTMP Ingest
+      - "8888:8888" # HLS Server
+      - "8554:8554" # RTSP Server
+      - "8889:8889" # WebRTC Server
+
+  ffmpeg:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    container_name: hub_ffmpeg
+    command: >
+      -re -f lavfi -i testsrc=size=1280x720:rate=25
+      -f lavfi -i sine=frequency=440:sample_rate=44100
+      -c:v libx264 -preset ultrafast -tune zerolatency -g 50 -pix_fmt yuv420p
+      -c:a aac -b:a 128k -ar 44100
+      -f flv rtmp://mediamtx:1935/live/demo-live-1
+    depends_on:
+      - mediamtx
+    restart: always
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: hub_api
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/hub_striming?schema=public
+      - REDIS_URL=redis://redis:6379
+      - PORT=3000
+      - MEDIAMTX_HLS_URL=http://mediamtx:8888/live/demo-live-1/index.m3u8
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web-player:
+    build:
+      context: .
+      dockerfile: apps/web-player/Dockerfile
+    container_name: hub_web_player
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:
